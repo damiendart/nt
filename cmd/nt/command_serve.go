@@ -22,6 +22,7 @@ import (
 
 	"github.com/damiendart/nt/internal/cli"
 	"github.com/damiendart/nt/internal/server"
+	"github.com/damiendart/nt/internal/version"
 )
 
 // ServeCommand is a nt command to start a web server for viewing notes.
@@ -115,6 +116,14 @@ func (cmd *ServeCommand) Run(app Application, args []string) error {
 
 		shutdownErr <- srv.Shutdown(context.TODO())
 	}()
+
+	logger.LogAttrs(
+		context.Background(),
+		slog.LevelInfo,
+		"starting application",
+		slog.String("notes_root", app.NotesRoot.Name()),
+		slog.String("version", version.Summary()),
+	)
 
 	logger.LogAttrs(
 		context.Background(),
