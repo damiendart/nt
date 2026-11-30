@@ -12,10 +12,10 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 
 	"github.com/damiendart/nt/internal/cli"
 	"github.com/damiendart/nt/internal/editor"
+	"github.com/damiendart/nt/internal/version"
 )
 
 // An Application is used to store any application-wide dependencies.
@@ -78,15 +78,7 @@ func main() {
 			os.Exit(0)
 
 		case k == "version":
-			buildInfo, ok := debug.ReadBuildInfo()
-			if !ok {
-				fmt.Println("unknown")
-			} else if buildInfo.Main.Version != "" {
-				fmt.Println(buildInfo.Main.Version)
-			} else {
-				fmt.Println("unknown")
-			}
-
+			fmt.Println(version.Summary())
 			os.Exit(0)
 
 		case k == "notes-dir":
