@@ -15,12 +15,8 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/yuin/goldmark-meta/v2"
-	"github.com/yuin/goldmark/v2/extension"
-	"github.com/yuin/goldmark/v2/parser"
-	"github.com/yuin/goldmark/v2/renderer/html"
-
 	"github.com/damiendart/nt/internal/cli"
+	"github.com/damiendart/nt/internal/markdown"
 	"github.com/damiendart/nt/internal/server"
 	"github.com/damiendart/nt/internal/version"
 )
@@ -70,26 +66,12 @@ func (cmd *ServeCommand) Run(app Application, args []string) error {
 		}
 	}
 
-	p := parser.New(
-		parser.WithExtensions(
-			extension.NewGFMParser(),
-			extension.NewFootnoteParser(),
-			extension.NewTypographerParser(),
-			meta.Parser,
-		),
-	)
-	r := html.New(
-		html.WithExtensions(
-			extension.NewGFMHTMLRenderer(),
-			extension.NewFootnoteHTMLRenderer(),
-		),
-	)
-
 	logger := slog.New(slog.NewJSONHandler(app.Output, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	md := markdown.NewService()
 	mux := server.NewRouter()
 
 	mux.Use(server.DefaultHeadersMiddleware, server.NewLogRequestMiddleware(logger))
-	mux.HandleFunc("GET /{name...}", server.NewNotesShowHandler(app.NotesRoot, p, r))
+	mux.HandleFunc("GET /{name...}", server.NewNotesShowHandler(app.NotesRoot, md))
 
 	srv := http.Server{
 		Addr:     fmt.Sprintf(":%d", port),

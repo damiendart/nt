@@ -11,12 +11,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/yuin/goldmark/v2/parser"
-	"github.com/yuin/goldmark/v2/renderer/html"
+	"github.com/damiendart/nt/internal/markdown"
 )
 
 // NewNotesShowHandler returns a handler for showing rendered notes.
-func NewNotesShowHandler(root *os.Root, p parser.Parser, h html.Renderer) func(http.ResponseWriter, *http.Request) {
+func NewNotesShowHandler(root *os.Root, markdown markdown.Service) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimSuffix(r.PathValue("name"), ".md") + ".md"
 
@@ -33,10 +32,8 @@ func NewNotesShowHandler(root *os.Root, p parser.Parser, h html.Renderer) func(h
 			return
 		}
 
-		ast := p.Parse(content)
-
 		var buf bytes.Buffer
-		if err := h.Render(&buf, content, ast); err != nil {
+		if err := markdown.Render(&buf, content); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
