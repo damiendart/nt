@@ -17,8 +17,8 @@ import (
 
 	"github.com/damiendart/nt/internal/cli"
 	"github.com/damiendart/nt/internal/markdown"
-	"github.com/damiendart/nt/internal/server"
 	"github.com/damiendart/nt/internal/version"
+	"github.com/damiendart/nt/internal/xhttp"
 )
 
 // ServeCommand is a nt command that starts an HTTP server for viewing
@@ -69,11 +69,11 @@ func (cmd *ServeCommand) Run(app Application, args []string) error {
 
 	logger := slog.New(slog.NewJSONHandler(app.Output, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	md := markdown.NewService()
-	mux := server.NewRouter()
-	responder := server.Responder{}
+	mux := xhttp.NewRouter()
+	responder := xhttp.Responder{}
 
-	mux.UseGlobal(server.DefaultHeadersMiddleware, server.NewLogRequestMiddleware(logger))
-	mux.Handle("GET /{name...}", server.NewNotesShowHandler(md, responder, app.NotesRoot))
+	mux.UseGlobal(xhttp.DefaultHeadersMiddleware, xhttp.NewLogRequestMiddleware(logger))
+	mux.Handle("GET /{name...}", xhttp.NewNotesShowHandler(md, responder, app.NotesRoot))
 
 	srv := http.Server{
 		Addr:     fmt.Sprintf(":%d", port),
