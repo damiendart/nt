@@ -21,7 +21,8 @@ import (
 	"github.com/damiendart/nt/internal/version"
 )
 
-// ServeCommand is a nt command to start a web server for viewing notes.
+// ServeCommand is a nt command that starts an HTTP server for viewing
+// notes in a web browser.
 type ServeCommand struct{}
 
 // Run will execute the InboxCommand command.
@@ -69,9 +70,10 @@ func (cmd *ServeCommand) Run(app Application, args []string) error {
 	logger := slog.New(slog.NewJSONHandler(app.Output, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	md := markdown.NewService()
 	mux := server.NewRouter()
+	responder := server.Responder{}
 
-	mux.Use(server.DefaultHeadersMiddleware, server.NewLogRequestMiddleware(logger))
-	mux.HandleFunc("GET /{name...}", server.NewNotesShowHandler(app.NotesRoot, md))
+	mux.UseGlobal(server.DefaultHeadersMiddleware, server.NewLogRequestMiddleware(logger))
+	mux.Handle("GET /{name...}", server.NewNotesShowHandler(md, responder, app.NotesRoot))
 
 	srv := http.Server{
 		Addr:     fmt.Sprintf(":%d", port),

@@ -5,41 +5,14 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 )
 
-type metricsResponseWriter struct {
-	http.ResponseWriter
-	StatusCode    int
-	BytesCount    int
-	headerWritten bool
-}
-
-func (w *metricsResponseWriter) WriteHeader(statusCode int) {
-	w.ResponseWriter.WriteHeader(statusCode)
-
-	if !w.headerWritten {
-		w.StatusCode = statusCode
-		w.headerWritten = true
-	}
-}
-
-func (w *metricsResponseWriter) Write(b []byte) (int, error) {
-	n, err := w.ResponseWriter.Write(b)
-
-	w.BytesCount += n
-	w.headerWritten = true
-
-	return n, err
-}
-
-func (w *metricsResponseWriter) Unwrap() http.ResponseWriter {
-	return w.ResponseWriter
-}
-
-// DefaultHeadersMiddleware is a HTTP middleware function that adds a
+// DefaultHeadersMiddleware is an HTTP middleware function that adds a
 // few common HTTP headers that apply to all requests.
 func DefaultHeadersMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(
@@ -93,4 +66,48 @@ func NewLogRequestMiddleware(logger *slog.Logger) func(http.Handler) http.Handle
 			},
 		)
 	}
+}
+
+type accessLogAttrs struct {
+	mu    sync.Mutex
+	attrs []slog.Attr
+}
+
+type accessLogAttrsCtxKey struct{}
+
+func addAccessLogAttrs(ctx context.Context, attrs ...slog.Attr) {
+	if ala, ok := ctx.Value(accessLogAttrsCtxKey{}).(*accessLogAttrs); ok {
+		ala.mu.Lock()
+		ala.attrs = append(ala.attrs, attrs...)
+		ala.mu.Unlock()
+	}
+}
+
+type metricsResponseWriter struct {
+	http.ResponseWriter
+	StatusCode    int
+	BytesCount    int
+	headerWritten bool
+}
+
+func (w *metricsResponseWriter) WriteHeader(statusCode int) {
+	w.ResponseWriter.WriteHeader(statusCode)
+
+	if !w.headerWritten {
+		w.StatusCode = statusCode
+		w.headerWritten = true
+	}
+}
+
+func (w *metricsResponseWriter) Write(b []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(b)
+
+	w.BytesCount += n
+	w.headerWritten = true
+
+	return n, err
+}
+
+func (w *metricsResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }

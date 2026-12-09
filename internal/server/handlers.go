@@ -6,6 +6,7 @@ package server
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -14,32 +15,51 @@ import (
 	"github.com/damiendart/nt/internal/markdown"
 )
 
-// NewNotesShowHandler returns a handler for showing rendered notes.
-func NewNotesShowHandler(root *os.Root, markdown markdown.Service) func(http.ResponseWriter, *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
-		path := strings.TrimSuffix(r.PathValue("name"), ".md") + ".md"
+// ChainableHandler is a chainable [http.Handler] implementation.
+type ChainableHandler func(response http.ResponseWriter, r *http.Request) ChainableHandler
 
-		md, err := root.Open(path)
+// ServeHTTP makes [ChainableHandler] implement the [http.Handler]
+// interface and continues running the chain until nil is returned.
+func (ch ChainableHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if next := ch(w, r); next != nil {
+		next.ServeHTTP(w, r)
+	}
+}
+
+// NewNotesShowHandler returns a handler for showing rendered notes.
+func NewNotesShowHandler(markdown markdown.Service, with Responder, root *os.Root) ChainableHandler {
+	return func(w http.ResponseWriter, r *http.Request) ChainableHandler {
+		if strings.HasSuffix(r.PathValue("name"), ".md") {
+			u := r.URL.Clone()
+			u.Path = strings.TrimSuffix(u.Path, ".md")
+
+			return with.Redirect(u.String(), http.StatusMovedPermanently)
+		}
+
+		md, err := root.Open(r.PathValue("name") + ".md")
 		if err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			return
+			if pathError, ok := errors.AsType[*os.PathError](err); ok {
+				if errors.Is(pathError.Err, os.ErrNotExist) ||
+					// See <https://github.com/golang/go/issues/74640>.
+					strings.Contains(err.Error(), "path escapes from parent") {
+					return with.Error("%w", ErrNotFound)
+				}
+			}
+
+			return with.Error("unable to open file: %w", err)
 		}
 		defer md.Close()
 
 		content, err := io.ReadAll(md)
 		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
+			return with.Error("unable to read file: %w", err)
 		}
 
 		var buf bytes.Buffer
 		if err := markdown.Render(&buf, content); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
+			return with.Error("unable to render markdown: %w", err)
 		}
 
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(200)
-		w.Write(buf.Bytes())
+		return with.HTML(&buf, http.StatusOK)
 	}
 }
