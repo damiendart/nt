@@ -18,6 +18,10 @@ func TestSlugify(t *testing.T) {
 		{"  apple banana carrot\t", "apple-banana-carrot"},
 		{"don't eat Brian’s \"cake\", please!", "dont-eat-brians-cake-please"},
 		{"Crème Caramel with Äpfel", "crème-caramel-with-äpfel"},
+		{"cake & waffles", "cake-and-waffles"},
+		{"cake&waffles", "cake-waffles"},
+		{"cake &waffles", "cake-waffles"},
+		{"cake& waffles", "cake-waffles"},
 	}
 
 	for _, tt := range testCases {

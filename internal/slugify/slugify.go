@@ -16,6 +16,8 @@ func Slugify(s string) string {
 	buf := make([]rune, 0, len(s))
 	dash := false
 
+	s = strings.ReplaceAll(s, " & ", " and ")
+
 	for _, r := range norm.NFKC.String(s) {
 		if unicode.IsLetter(r) || unicode.IsNumber(r) {
 			buf = append(buf, unicode.ToLower(r))
